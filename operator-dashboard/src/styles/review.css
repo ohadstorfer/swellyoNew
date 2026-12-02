@@ -1,0 +1,394 @@
+/*
+ * Documents review page — routes/ReviewPage.tsx and components/review/*.
+ *
+ * Three panes from 1100px: queue · document · decision, filling the viewport
+ * height so each pane scrolls on its own and the Approve button never leaves
+ * the screen. Below that it stacks and shows either the list or one document.
+ *
+ * Motion: almost none, on purpose. The selection moves by keyboard dozens of
+ * times a session, so the row highlight changes instantly. Only the press
+ * scale on buttons and hover colours (fine pointers only) transition.
+ */
+
+.rv-lbl {
+  font: 400 var(--fs-s) / 18px var(--font);
+  color: var(--muted);
+}
+
+.rv-pane kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--surface);
+  font: 600 11px / 16px var(--font);
+  color: var(--text);
+  text-align: center;
+}
+
+/* ── Filter pills (header) ─────────────────────────────────────────────── */
+.rv-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background: var(--panel-2);
+  border-radius: 999px;
+}
+.rv-pill {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 6px var(--s-12);
+  font: 500 13px / 18px var(--font);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform var(--t-press) var(--ease-out), background-color var(--t-fast) ease,
+    color var(--t-fast) ease;
+}
+.rv-pill:active {
+  transform: scale(0.97);
+}
+.rv-pill:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.rv-pill[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+.rv-pill-n {
+  color: var(--cyan-dark);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rv-pill:not([aria-selected='true']):hover {
+    color: var(--text-2);
+  }
+}
+
+/* ── Grid ──────────────────────────────────────────────────────────────── */
+.rv-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.rv-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ── Queue ─────────────────────────────────────────────────────────────── */
+.rv-queue-head,
+.rv-queue-foot {
+  padding: var(--s-12) var(--s-3);
+  border-bottom: 1px solid var(--line);
+}
+.rv-queue-foot {
+  border-bottom: 0;
+  border-top: 1px solid var(--line);
+  margin-top: auto;
+}
+.rv-queue-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.rv-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  padding: var(--s-12) 14px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  min-height: 56px;
+}
+.rv-row:last-child {
+  border-bottom: 0;
+}
+.rv-row[aria-current='true'] {
+  border-left-color: var(--cyan);
+  background: var(--cyan-tint);
+}
+.rv-row:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rv-row:not([aria-current='true']):hover {
+    background: var(--panel);
+  }
+}
+.rv-row-text {
+  min-width: 0;
+  flex: 1;
+}
+.rv-row-name {
+  display: block;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rv-row-text .rv-lbl {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rv-row-tag {
+  flex: none;
+}
+
+/* ── Document ──────────────────────────────────────────────────────────── */
+.rv-doc-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-12);
+  flex-wrap: wrap;
+  padding: 10px var(--s-3);
+  border-bottom: 1px solid var(--line);
+}
+.rv-doc-name {
+  font-weight: 600;
+  font-size: var(--fs-md);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rv-doc-name .muted {
+  font-weight: 400;
+}
+.rv-tools {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rv-zoom {
+  min-width: 52px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.rv-doc-error {
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  color: var(--danger);
+  border-bottom: 1px solid var(--line);
+}
+
+/* The stage is a size container so the image can be sized in cq units:
+ * fit = 100% of the pane, zoom = a multiple of it, and a quarter turn swaps
+ * the two so a rotated passport still fits. */
+.rv-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--panel-2);
+  container-type: size;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.rv-stage.is-zoomed {
+  display: flex;
+  overflow: auto;
+}
+.rv-stage-note {
+  text-align: center;
+  padding: var(--s-4);
+}
+.rv-img {
+  --rv-zoom: 1;
+  display: block;
+  flex: none;
+  margin: auto;
+  width: calc(100cqw * var(--rv-zoom));
+  height: calc(100cqh * var(--rv-zoom));
+  object-fit: contain;
+  /* Rotation is a viewing aid for a sideways phone photo — instant, never
+   * animated, like every other action on this keyboard-driven page. */
+}
+.rv-img[data-quarter] {
+  width: calc(100cqh * var(--rv-zoom));
+  height: calc(100cqw * var(--rv-zoom));
+}
+.rv-stage:not(.is-zoomed) .rv-img {
+  /* Breathing room around a fitted document, like the mockup's frame. */
+  width: calc(100cqw - 48px);
+  height: calc(100cqh - 48px);
+}
+.rv-stage:not(.is-zoomed) .rv-img[data-quarter] {
+  width: calc(100cqh - 48px);
+  height: calc(100cqw - 48px);
+}
+.rv-pdf {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--surface);
+  align-self: stretch;
+  justify-self: stretch;
+}
+
+/* ── Decision ──────────────────────────────────────────────────────────── */
+.rv-decide {
+  gap: var(--s-3);
+  padding: 18px;
+  overflow-y: auto;
+}
+.rv-who {
+  display: flex;
+  align-items: center;
+  gap: var(--s-12);
+}
+.rv-who-name {
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.rv-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 14px;
+  font-size: var(--fs-md);
+  line-height: 20px;
+}
+.rv-facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rv-facts dd.rv-note {
+  font-weight: 400;
+}
+.rv-warn {
+  color: var(--danger);
+}
+.rv-error {
+  margin: 0;
+  color: var(--danger);
+}
+.rv-error-float {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 60;
+  background: var(--surface);
+  border: 1px solid var(--danger);
+  border-radius: var(--r);
+  padding: var(--s-2) var(--s-3);
+  box-shadow: var(--shadow-lg);
+  max-width: calc(100vw - 32px);
+}
+.rv-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.rv-actions .btn {
+  justify-content: center;
+  min-height: 44px;
+}
+.rv-actions kbd {
+  margin-left: 2px;
+}
+.rv-actions .rv-kbd-dark {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #fff;
+}
+.rv-actions .btn-danger kbd {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* ── Empty ─────────────────────────────────────────────────────────────── */
+.rv-empty {
+  padding: 48px var(--s-3);
+  text-align: center;
+}
+.rv-empty h3 {
+  margin-bottom: var(--s-2);
+}
+.rv-empty-actions {
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: var(--s-3);
+}
+
+.rv-back {
+  align-self: flex-start;
+}
+
+/* ── Narrow (stacked) ──────────────────────────────────────────────────── */
+@media (max-width: 1099.98px) {
+  .rv-queue-list {
+    max-height: none;
+  }
+  .rv-doc {
+    /* A real height, so the size container has something to fit into. */
+    height: min(70vh, 640px);
+  }
+  .rv-decide {
+    overflow: visible;
+  }
+  .rv-actions {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .rv-pills {
+    border-radius: var(--r);
+  }
+  .rv-pill {
+    min-height: 36px;
+  }
+  .rv-doc {
+    height: 60vh;
+  }
+  .rv-stage:not(.is-zoomed) .rv-img {
+    width: calc(100cqw - 16px);
+    height: calc(100cqh - 16px);
+  }
+  .rv-stage:not(.is-zoomed) .rv-img[data-quarter] {
+    width: calc(100cqh - 16px);
+    height: calc(100cqw - 16px);
+  }
+}
+
+/* ── Wide (three panes) ────────────────────────────────────────────────── */
+@media (min-width: 1100px) {
+  .rv-grid {
+    display: grid;
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(260px, 320px);
+    gap: var(--s-3);
+    /* Fill the viewport under the page head (28px gutter + head ≈ 140px). */
+    height: calc(100vh - 176px);
+    min-height: 560px;
+  }
+  .rv-queue-list {
+    flex: 1;
+    min-height: 0;
+  }
+}

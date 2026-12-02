@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ComponentType, type ReactNode } 
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import '../styles/editTrip.css';
+import '../styles/editDesktop.css';
 import { useAuth } from '../lib/auth';
 import { friendlyError } from '../lib/errors';
 import { formatRange, formatUsd } from '../lib/format';
@@ -55,6 +56,8 @@ import { DestinationEditor } from '../components/edit/DestinationEditor';
 import { IncludesEditor, Chevron } from '../components/edit/IncludesEditor';
 import { ItineraryEditor } from '../components/edit/ItineraryEditor';
 import type { EditorProps } from '../components/edit/useSaver';
+import { SectionIndex, type IndexEntry } from '../components/edit/SectionIndex';
+import { EditPreview } from '../components/edit/EditPreview';
 
 type Editor = ComponentType<EditorProps<EditableTrip>>;
 
@@ -169,7 +172,7 @@ export function EditTripPage() {
       >
         <span className="et-row-label">{label}</span>
         {locked ? (
-          <span className="et-row-value" style={{ textAlign: 'right' }}>
+          <span className="et-row-value">
             <span className="et-lock">Operator only</span>
           </span>
         ) : (
@@ -200,6 +203,19 @@ export function EditTripPage() {
   const isOperatorTrip = t.hostingStyle === 'C';
 
   const Open = open;
+  const showPolicy = isOwner && isOperatorTrip && !!opTrip.data && signedUp.data !== undefined;
+
+  // The desktop section index — exactly the cards this page renders, in order.
+  const index: IndexEntry[] = [
+    { id: 'et-photos', label: 'Photos' },
+    { id: 'et-basics', label: 'The basics' },
+    { id: 'et-who', label: 'Who it’s for' },
+    { id: 'et-trip', label: 'The trip' },
+    ...(isOwner ? [{ id: 'et-price', label: 'Price', note: 'Owner' }] : []),
+    ...(showPolicy ? [{ id: 'et-policy', label: 'Cancellation policy' }] : []),
+    { id: 'et-vis', label: 'Visibility' },
+    { id: 'et-manage', label: 'Manage' },
+  ];
 
   return (
     <>
@@ -214,7 +230,12 @@ export function EditTripPage() {
         }
       />
 
-      <div className="stack">
+      {/* Desktop (≥1100px): section index | the cards | live preview.
+          Under that, the index and preview are hidden and this is the one
+          column it always was. */}
+      <div className="et-layout">
+      <SectionIndex entries={index} />
+      <div className="stack et-main">
         {/* ── Photos ───────────────────────────────────────────────── */}
         <section className="card enter" aria-labelledby="et-photos">
           <div className="card-head">
@@ -232,25 +253,36 @@ export function EditTripPage() {
         <Section id="et-basics" title="The basics">
           {row('Trip name', t.title, TitleEditor)}
           {row('Description', t.description, DescriptionEditor)}
-          {row('Where', destinationLabel(t.destination), DestinationEditor, { ownerOnly: true })}
-          {row('When', t.startDate ? formatRange(t.startDate, t.endDate) : null, DatesEditor, { ownerOnly: true })}
+          {/* Order kept as on the phone: Where, When, Spots. */}
+          <Pair>
+            {row('Where', destinationLabel(t.destination), DestinationEditor, { ownerOnly: true })}
+            {row('When', t.startDate ? formatRange(t.startDate, t.endDate) : null, DatesEditor, { ownerOnly: true })}
+          </Pair>
           {row('Spots', t.maxParticipants == null ? null : `${t.maxParticipants} · ${t.participantCount} taken`, SpotsEditor)}
         </Section>
 
         {/* ── Who it's for ─────────────────────────────────────────── */}
         <Section id="et-who" title="Who it’s for">
-          {row('Surf level', levels, LevelsEditor)}
-          {row('Boards', boards, BoardsEditor)}
-          {row('The wave', wave, WaveEditor)}
-          {row('Age', ageLabel(t.ageMin, t.ageMax), AgeEditor)}
+          <Pair>
+            {row('Surf level', levels, LevelsEditor)}
+            {row('Boards', boards, BoardsEditor)}
+          </Pair>
+          <Pair>
+            {row('The wave', wave, WaveEditor)}
+            {row('Age', ageLabel(t.ageMin, t.ageMax), AgeEditor)}
+          </Pair>
         </Section>
 
         {/* ── The trip ─────────────────────────────────────────────── */}
         <Section id="et-trip" title="The trip">
-          {row('How it works', structure, StructureEditor)}
-          {row('Vibe', labelOf(TRIP_VIBE_OPTIONS, t.vibes[0]), VibeEditor)}
-          {row('Stay type', labelOf(STAY_KIND_OPTIONS, t.stayKind), StayTypeEditor)}
-          {row('Your stay', t.stayName, StayEditor)}
+          <Pair>
+            {row('How it works', structure, StructureEditor)}
+            {row('Vibe', labelOf(TRIP_VIBE_OPTIONS, t.vibes[0]), VibeEditor)}
+          </Pair>
+          <Pair>
+            {row('Stay type', labelOf(STAY_KIND_OPTIONS, t.stayKind), StayTypeEditor)}
+            {row('Your stay', t.stayName, StayEditor)}
+          </Pair>
           {/* Its own row so a skipped STOKE / CI answer is findable later. */}
           {row('Certifications', certs, StayEditor)}
           {row('About you', t.aboutYou, AboutYouEditor)}
@@ -270,11 +302,15 @@ export function EditTripPage() {
               </span>
               <Chevron />
             </button>
-            {row("What's included", includedCount ? `${includedCount} ${includedCount === 1 ? 'item' : 'items'}` : null, IncludesEditor)}
-            {row('Who can join', labelOf(JOIN_MODE_OPTIONS, t.joinMode), JoinModeEditor)}
-            {row('Getting paid', t.paymentMode === 'managed' ? 'In Swellyo' : 'Myself', GettingPaidEditor)}
-            {t.paymentMode === 'offline' && isOperatorTrip &&
-              row('Payment deadline', offlineDeadlineLabel(t.offlineDueDaysBefore), PayDeadlineEditor)}
+            <Pair>
+              {row("What's included", includedCount ? `${includedCount} ${includedCount === 1 ? 'item' : 'items'}` : null, IncludesEditor)}
+              {row('Who can join', labelOf(JOIN_MODE_OPTIONS, t.joinMode), JoinModeEditor)}
+            </Pair>
+            <Pair>
+              {row('Getting paid', t.paymentMode === 'managed' ? 'In Swellyo' : 'Myself', GettingPaidEditor)}
+              {t.paymentMode === 'offline' && isOperatorTrip &&
+                row('Payment deadline', offlineDeadlineLabel(t.offlineDueDaysBefore), PayDeadlineEditor)}
+            </Pair>
           </Section>
         )}
 
@@ -282,8 +318,10 @@ export function EditTripPage() {
             the owner while nobody has signed up (its own rule, and the
             database's). The app hides the row once anyone joins; this card
             stays and shows the frozen terms read-only, as on the trip page. */}
-        {isOwner && isOperatorTrip && opTrip.data && signedUp.data !== undefined && (
-          <TripPolicyCard trip={opTrip.data} canEdit travelersJoined={signedUp.data} />
+        {showPolicy && opTrip.data && signedUp.data !== undefined && (
+          <div id="et-policy" data-et-section className="et-anchor">
+            <TripPolicyCard trip={opTrip.data} canEdit travelersJoined={signedUp.data} />
+          </div>
         )}
 
         {/* ── Visibility ───────────────────────────────────────────── */}
@@ -299,6 +337,8 @@ export function EditTripPage() {
             <Chevron />
           </Link>
         </Section>
+      </div>
+      <EditPreview trip={t} showPrice={isOwner} />
       </div>
 
       {Open && (
@@ -328,6 +368,15 @@ export function EditTripPage() {
       )}
     </>
   );
+}
+
+/**
+ * Two short rows that sit side by side on desktop (≥1100px). Below that the
+ * wrapper is `display: contents`, so the rows are the same full-width list
+ * they always were. A lone child (a conditional row that is off) spans both.
+ */
+function Pair({ children }: { children: ReactNode }) {
+  return <div className="et-pair">{children}</div>;
 }
 
 function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {

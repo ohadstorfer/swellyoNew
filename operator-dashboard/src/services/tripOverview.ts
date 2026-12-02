@@ -140,6 +140,12 @@ export type TripOverviewData = {
   /** The currency the operator typed the price in, and the rate frozen then. */
   budgetCurrency: string | null;
   budgetFxRate: number | null;
+  /** USD. Optional: the create-trip preview may leave these out. */
+  depositAmount?: number | null;
+  /** USD — the whole price with a private room, not the extra. */
+  privateRoomPrice?: number | null;
+  /** 'approval' = the operator approves each request; 'instant' = anyone joins. */
+  joinMode?: string | null;
 
   itinerary: ItineraryDay[];
 
@@ -168,6 +174,8 @@ const TRIP_COLUMNS = [
   'stoke_certified', 'ci_surf_conservation',
   'cost_per_person', 'price_inclusions',
   'budget_min', 'budget_max', 'budget_currency', 'budget_fx_rate',
+  // Same live columns `editTrip.ts` / `trips.ts` already read.
+  'deposit_amount', 'private_room_price_usd', 'join_mode',
   'host_lead_note', 'host_destination_familiarity', 'host_stay_familiarity',
   'itinerary',
   'destination:group_trip_destinations(name, short_label, country)',
@@ -238,6 +246,9 @@ export async function fetchTripOverview(tripId: string): Promise<TripOverviewDat
     budgetMax: toNumber(t.budget_max),
     budgetCurrency: t.budget_currency ?? null,
     budgetFxRate: toNumber(t.budget_fx_rate),
+    depositAmount: toNumber(t.deposit_amount),
+    privateRoomPrice: toNumber(t.private_room_price_usd),
+    joinMode: t.join_mode ?? null,
     itinerary: normalizeItinerary(t.itinerary),
     host: people.host,
     hostBio: t.host_lead_note ?? null,

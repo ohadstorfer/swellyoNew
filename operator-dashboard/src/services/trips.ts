@@ -43,6 +43,8 @@ export type OperatorTrip = {
    * `useTripAccess`, never by this flag.
    */
   viaCrew: boolean;
+  /** The cover photo, for the trip card on the list. Null when none is set. */
+  heroImageUrl: string | null;
 };
 
 export type TripMember = {
@@ -70,7 +72,10 @@ const TRIP_COLUMNS =
   // OFFLINE trips only. A managed trip's full-payment deadline lives on its
   // `balance` requirement row instead — the database refuses pay rows on an
   // offline trip, so this column is where theirs has to live.
-  'offline_payment_due_days_before';
+  'offline_payment_due_days_before, ' +
+  // The cover photo on the trips list. An existing public column; the same
+  // read the Overview tab already makes.
+  'hero_image_url';
 
 function toTrip(t: any, viaCrew = false): OperatorTrip {
   return {
@@ -94,6 +99,8 @@ function toTrip(t: any, viaCrew = false): OperatorTrip {
         ? null
         : Number(t.offline_payment_due_days_before),
     viaCrew,
+    heroImageUrl:
+      typeof t.hero_image_url === 'string' && t.hero_image_url ? t.hero_image_url : null,
   };
 }
 

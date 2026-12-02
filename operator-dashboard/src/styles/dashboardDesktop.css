@@ -1,0 +1,284 @@
+/*
+ * Desktop layout for the trip Dashboard tab and the trips list.
+ *
+ * Everything here is layered on global.css and tokens.css; nothing below 640px
+ * changes what a phone already saw, except where a comment says so.
+ *
+ *   < 640px   today's phone page, untouched
+ *   ≥ 640px   tables instead of lists; tiles two by two; trip cards two across
+ *   ≥ 1100px  tiles one row of four; work + context rail (`.split`); three cards
+ */
+
+/* ── Visibility helpers ─────────────────────────────────────────────────── */
+/* One render per screen size. Hidden with display:none, so the hidden copy is
+ * out of the tab order and the accessibility tree. */
+.dd-wide,
+.dd-wide-inline {
+  display: none;
+}
+@media (min-width: 640px) {
+  .dd-narrow {
+    display: none;
+  }
+  .dd-wide {
+    display: block;
+  }
+  .dd-wide-inline {
+    display: inline;
+  }
+}
+
+.dash-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.dash-nowrap {
+  white-space: nowrap;
+}
+.dash-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Page frame ─────────────────────────────────────────────────────────── */
+.dash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+/* ── Summary tiles ──────────────────────────────────────────────────────── */
+/* Phone: "collected" full width, the two ratios side by side, the documents
+ * tile hidden (the banner below says the same). Exactly the old stack. */
+.sum-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-12);
+}
+.sum-tile-collected {
+  grid-column: 1 / -1;
+}
+.sum-tiles .sum-tile-docs {
+  display: none;
+}
+/* No money tiles: travelers alone, full width, like before. */
+.sum-tiles-nomoney {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sum-fig {
+  font-size: var(--fs-lg);
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--text);
+}
+.sum-tile-cta {
+  display: block;
+  color: var(--cyan-dark);
+  font-weight: 600;
+}
+.sum-tile .card-body {
+  height: 100%;
+  box-sizing: border-box;
+}
+
+@media (min-width: 640px) {
+  .sum-tiles,
+  .sum-tiles-nomoney {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sum-tile-collected {
+    grid-column: auto;
+  }
+  .sum-tiles .sum-tile-docs {
+    display: block;
+  }
+  .sum-fig {
+    font-size: var(--fs-3xl);
+    line-height: 32px;
+    letter-spacing: -0.02em;
+  }
+}
+@media (min-width: 1100px) {
+  .sum-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s-3);
+  }
+  /* Two tiles (no money): half the row each would be two slabs; keep them
+   * the width of a quarter-tile row so they read as the same tiles. */
+  .sum-tiles-nomoney {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ── Work + context ─────────────────────────────────────────────────────── */
+/* Narrow: the columns dissolve and every card becomes a flex item of the
+ * split, placed by its slot number — the page's long-standing order. */
+.dash-slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.dash-slot:empty {
+  display: none;
+}
+@media (max-width: 1099.98px) {
+  .split.dash-split {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-3);
+  }
+  .dash-col {
+    display: contents;
+  }
+  .dash-slot {
+    order: var(--o);
+  }
+}
+@media (min-width: 1100px) {
+  .dash-col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+  }
+  /* The rail's cards are narrow: let a card's head wrap rather than squeeze. */
+  .dash-col .card-head {
+    flex-wrap: wrap;
+  }
+}
+
+/* ── Tables ─────────────────────────────────────────────────────────────── */
+.dash-table td {
+  font-size: var(--fs-md);
+  line-height: 20px;
+}
+.dash-progress-cell {
+  min-width: 170px;
+}
+.dash-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dash-bar {
+  flex: 1;
+  min-width: 60px;
+  height: 6px;
+  border-radius: 8px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+.dash-bar > div {
+  height: 100%;
+  border-radius: 8px;
+  background: var(--ok);
+}
+
+/* ── Trips list ─────────────────────────────────────────────────────────── */
+.trip-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-3);
+}
+@media (min-width: 640px) {
+  .trip-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+@media (min-width: 1100px) {
+  .trip-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.trip-grid .trip-card {
+  display: flex;
+  flex-direction: column;
+}
+.trip-card-cover {
+  position: relative;
+  height: 150px;
+  background: linear-gradient(160deg, var(--cyan-tint), #9fcfd8);
+  overflow: hidden;
+}
+.trip-card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.trip-card-tags {
+  position: absolute;
+  top: var(--s-12);
+  left: var(--s-12);
+  right: var(--s-12);
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.trip-card-tags .tag-cover {
+  background: var(--surface);
+  color: var(--cyan-dark);
+}
+.trip-card-tags .tag-crew {
+  margin-left: auto;
+  background: var(--ink);
+  color: #fff;
+}
+.trip-card-body {
+  padding: 14px var(--s-3) var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.trip-card-title {
+  font: 700 var(--fs-lg) / 22px var(--font-heading);
+  color: var(--text);
+}
+
+.trip-card-new {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 240px;
+  padding: var(--s-4);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  color: var(--muted);
+  font-size: var(--fs-md);
+  line-height: 20px;
+  text-align: center;
+  transition: transform var(--t-press) var(--ease-out), border-color var(--t-fast) ease,
+    background var(--t-fast) ease;
+}
+.trip-card-new:hover {
+  text-decoration: none;
+}
+.trip-card-new:active {
+  transform: scale(0.99);
+}
+@media (hover: hover) and (pointer: fine) {
+  .trip-card-new:hover {
+    border-color: var(--faint);
+    background: var(--surface);
+  }
+}
+.trip-card-new-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  display: grid;
+  place-items: center;
+}

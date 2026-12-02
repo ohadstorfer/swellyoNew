@@ -37,6 +37,7 @@ import {
   VibezStep,
   type StepProps,
 } from '../components/createTrip/steps';
+import { DraftPreview } from '../components/createTrip/DraftPreview';
 import '../styles/createTrip.css';
 
 /**
@@ -44,6 +45,18 @@ import '../styles/createTrip.css';
  * the web. Same steps, fields, defaults and validation; the writes live in
  * services/createTrip.ts in the app's order.
  */
+
+/** Short names for the desktop step list and the "Next: …" button. */
+const STEP_LABEL: Record<StepKey, string> = {
+  audience: 'Who it’s for',
+  basics: 'Basics',
+  vibez: 'Vibe & stay',
+  budget: 'Price',
+  aboutYou: 'About you',
+  requirements: 'Requirements',
+  itinerary: 'Itinerary',
+  preview: 'Preview & publish',
+};
 
 const draftKey = (userId: string) => `swellyo.dash.createTripDraft.v1.${userId}`;
 
@@ -213,6 +226,26 @@ export function CreateTripPage() {
 
   const props: StepProps = { s, set, errors, src, addFiles };
   const meta = STEP_META[step];
+  const nextStep = STEPS[idx + 1];
+
+  // Back / Next. Rendered twice — inline under the form on desktop, in the
+  // fixed bottom bar below 1100px — and CSS shows one of the two.
+  const nav = (inline: boolean) => (
+    <>
+      <button type="button" className="btn" onClick={() => (idx === 0 ? navigate('/trips') : go(STEPS[idx - 1]))} disabled={saving}>
+        {idx === 0 ? 'Cancel' : 'Back'}
+      </button>
+      {step === 'preview' ? (
+        <button type="button" className="btn btn-primary" onClick={() => void publish()} disabled={saving}>
+          {saving ? 'Publishing…' : 'Publish trip'}
+        </button>
+      ) : (
+        <button type="button" className="btn btn-primary" onClick={next}>
+          {inline && nextStep ? `Next: ${STEP_LABEL[nextStep]}` : 'Next'}
+        </button>
+      )}
+    </>
+  );
 
   return (
     <div className="ct" ref={top}>
@@ -240,64 +273,90 @@ export function CreateTripPage() {
         </div>
       )}
 
-      <div className="ct-progress" aria-hidden>
-        {STEPS.map((k, i) => (
-          <span key={k} data-on={i <= idx} />
-        ))}
-      </div>
-      <div key={step} className="ct-enter">
-        <span className="ct-stepcount">Step {idx + 1} of {STEPS.length}</span>
-        <h2 className="ct-steptitle">{meta.title}</h2>
-        <p className="muted small" style={{ margin: 0 }}>{meta.subtitle}</p>
+      {/* Desktop (≥1100px): step list | the step | live preview. Under that the
+          list and preview are hidden and this is the one column it always was,
+          with the fixed Back / Next bar at the bottom. */}
+      <div className="ct-layout" data-step={step}>
+        <ol className="ct-steps" aria-label="Steps">
+          {STEPS.map((k, i) => {
+            const mark = <span className="ct-steps-mark" aria-hidden>{i < idx ? '✓' : i + 1}</span>;
+            if (i < idx) {
+              return (
+                <li key={k}>
+                  <button type="button" className="ct-steps-item" data-state="done" onClick={() => go(k)} disabled={saving}>
+                    {mark}
+                    {STEP_LABEL[k]}
+                  </button>
+                </li>
+              );
+            }
+            return (
+              <li key={k}>
+                <span
+                  className="ct-steps-item"
+                  data-state={i === idx ? 'current' : 'todo'}
+                  aria-current={i === idx ? 'step' : undefined}
+                >
+                  {mark}
+                  {STEP_LABEL[k]}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
 
-        {step === 'audience' && <AudienceStep {...props} />}
-        {step === 'basics' && <BasicsStep {...props} />}
-        {step === 'vibez' && <VibezStep {...props} />}
-        {step === 'budget' && (
-          <BudgetStep
-            {...props}
-            extra={{
-              currency,
-              setCurrency: c => set(st => ({ ...st, currency: c })),
-              connectState: connectQ.data?.state ?? null,
-              connectLoading: s.paymentMode === 'managed' && connectQ.isPending,
-              policy,
-            }}
-          />
-        )}
-        {step === 'aboutYou' && (
-          <AboutYouStep {...props} profile={profileQ.data ? { name: profileQ.data.name, photoUrl: profileQ.data.photoUrl } : null} />
-        )}
-        {step === 'requirements' && (
-          <RequirementsStep {...props} defaultWaiver={defaultWaiver} waiverFile={waiverFile} setWaiverFile={setWaiverFile} />
-        )}
-        {step === 'itinerary' && <ItineraryStep {...props} />}
-        {step === 'preview' && (
-          <PreviewStep {...props} currency={currency} policyLabel={summarise(policy)} kinds={requirementKindsToCreate(s)} />
-        )}
+        <div className="ct-main">
+          <div className="ct-progress" aria-hidden>
+            {STEPS.map((k, i) => (
+              <span key={k} data-on={i <= idx} />
+            ))}
+          </div>
+          <div key={step} className="ct-enter">
+            <span className="ct-stepcount">Step {idx + 1} of {STEPS.length}</span>
+            <h2 className="ct-steptitle">{meta.title}</h2>
+            <p className="muted small" style={{ margin: 0 }}>{meta.subtitle}</p>
 
-        {publishError && (
-          <p className="ct-error" role="alert" style={{ marginTop: 16 }}>
-            Could not publish: {publishError}
-          </p>
-        )}
+            {step === 'audience' && <AudienceStep {...props} />}
+            {step === 'basics' && <BasicsStep {...props} />}
+            {step === 'vibez' && <VibezStep {...props} />}
+            {step === 'budget' && (
+              <BudgetStep
+                {...props}
+                extra={{
+                  currency,
+                  setCurrency: c => set(st => ({ ...st, currency: c })),
+                  connectState: connectQ.data?.state ?? null,
+                  connectLoading: s.paymentMode === 'managed' && connectQ.isPending,
+                  policy,
+                }}
+              />
+            )}
+            {step === 'aboutYou' && (
+              <AboutYouStep {...props} profile={profileQ.data ? { name: profileQ.data.name, photoUrl: profileQ.data.photoUrl } : null} />
+            )}
+            {step === 'requirements' && (
+              <RequirementsStep {...props} defaultWaiver={defaultWaiver} waiverFile={waiverFile} setWaiverFile={setWaiverFile} />
+            )}
+            {step === 'itinerary' && <ItineraryStep {...props} />}
+            {step === 'preview' && (
+              <PreviewStep {...props} currency={currency} policyLabel={summarise(policy)} kinds={requirementKindsToCreate(s)} />
+            )}
+
+            {publishError && (
+              <p className="ct-error" role="alert" style={{ marginTop: 16 }}>
+                Could not publish: {publishError}
+              </p>
+            )}
+          </div>
+
+          <div className="ct-inline-nav">{nav(true)}</div>
+        </div>
+
+        {step !== 'preview' && <DraftPreview s={s} src={src} currency={currency} />}
       </div>
 
       <div className="ct-footer">
-        <div className="ct-footer-inner">
-          <button type="button" className="btn" onClick={() => (idx === 0 ? navigate('/trips') : go(STEPS[idx - 1]))} disabled={saving}>
-            {idx === 0 ? 'Cancel' : 'Back'}
-          </button>
-          {step === 'preview' ? (
-            <button type="button" className="btn btn-primary" onClick={() => void publish()} disabled={saving}>
-              {saving ? 'Publishing…' : 'Publish trip'}
-            </button>
-          ) : (
-            <button type="button" className="btn btn-primary" onClick={next}>
-              Next
-            </button>
-          )}
-        </div>
+        <div className="ct-footer-inner">{nav(false)}</div>
       </div>
     </div>
   );

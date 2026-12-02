@@ -317,6 +317,8 @@ export function VibezStep({ s, set, errors, src, addFiles }: StepProps) {
       </Section>
 
       <Section title="The stay" body="Where your guests sleep. Name, link and a photo." error={errors.specificStay}>
+        {/* Side by side on desktop only; a plain block below 1100px. */}
+        <div className="ct-grid-d2">
         <Field label="Accommodation type" error={errors.accommodationKind}>
           <select
             value={s.accommodationKind ?? ''}
@@ -331,6 +333,7 @@ export function VibezStep({ s, set, errors, src, addFiles }: StepProps) {
         <Field label="Name of the stay">
           <input type="text" value={s.accommodationName} onChange={e => set(st => ({ ...st, accommodationName: e.target.value }))} />
         </Field>
+        </div>
         <Field label="Link">
           <input type="url" placeholder="https://" value={s.accommodationUrl} onChange={e => set(st => ({ ...st, accommodationUrl: e.target.value }))} />
         </Field>
@@ -436,7 +439,8 @@ export function BudgetStep({ s, set, errors, extra }: StepProps & { extra: Budge
   return (
     <>
       <Section title="Price per person" error={errors.price}>
-        <div className="ct-grid2">
+        {/* Two columns + a full-width third under 1100px (as before); three across on desktop. */}
+        <div className="ct-grid2 ct-grid-d3">
           <Field label="Currency" hint="Stored in USD at today’s rate, like the app.">
             <select value={currency} onChange={e => extra.setCurrency(e.target.value as OperatorCurrency)}>
               {OPERATOR_CURRENCIES.map(c => (
@@ -447,19 +451,19 @@ export function BudgetStep({ s, set, errors, extra }: StepProps & { extra: Budge
           <Field label="Shared room price">
             <MoneyInput currency={currency} value={s.costPerPerson} onChange={v => set(st => ({ ...st, costPerPerson: v }))} />
           </Field>
+          <Field
+            label="Private room price (optional)"
+            hint="Leave blank if travelers do not get a room choice."
+            error={errors.privatePrice}
+          >
+            <MoneyInput
+              currency={currency}
+              placeholder="No private rooms"
+              value={s.privateRoomPrice}
+              onChange={v => set(st => ({ ...st, privateRoomPrice: v }))}
+            />
+          </Field>
         </div>
-        <Field
-          label="Private room price (optional)"
-          hint="Leave blank if travelers do not get a room choice."
-          error={errors.privatePrice}
-        >
-          <MoneyInput
-            currency={currency}
-            placeholder="No private rooms"
-            value={s.privateRoomPrice}
-            onChange={v => set(st => ({ ...st, privateRoomPrice: v }))}
-          />
-        </Field>
       </Section>
 
       <Section title="How travelers join">
@@ -1001,6 +1005,7 @@ export function PreviewStep({
   return (
     <>
       <div className="ct-preview-overview">
+        {/* layout defaults to "page": on the Preview step the rail hides and this view gets both columns. */}
         <TripOverview data={toOverviewData(s, src, currency)} />
       </div>
       <Section title="Only you see this" body="How the trip runs behind the page above.">

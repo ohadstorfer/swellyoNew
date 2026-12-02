@@ -5,7 +5,8 @@ import type { TripMember } from '../services/trips';
 import { formatUsd, plural } from '../lib/format';
 
 /**
- * Payments collected · Fully paid · Travelers. Product Specs, Frame 39433.
+ * Payments collected · Fully paid · Travelers · Documents to review.
+ * Product Specs, Frame 39433; the fourth tile is the desktop design's.
  *
  * ── Why "collected" is wide and the other two share a row ──────────────────
  * The drawing does the same, and it is right: the money is one number the
@@ -30,6 +31,7 @@ export function SummaryTiles({
   maxParticipants,
   isOffline,
   canViewMoney,
+  toReview,
 }: {
   tripId: string;
   money: TripMoney | null;
@@ -37,6 +39,9 @@ export function SummaryTiles({
   maxParticipants: number | null;
   isOffline: boolean;
   canViewMoney: boolean;
+  /** Documents waiting for a decision — `review.totalToReview`, which the page
+   *  already holds. Undefined while the review loads: the tile says "—". */
+  toReview: number | undefined;
 }) {
   const summary = useMemo(() => (money ? tripSummary(money) : null), [money]);
   const counts = useMemo(
@@ -52,12 +57,17 @@ export function SummaryTiles({
   const seatPct =
     counts.capacity && counts.capacity > 0 ? Math.min(1, counts.going / counts.capacity) : 0;
 
+  // One grid, four cells. On a phone it draws exactly what it always drew —
+  // "collected" full width, the two ratios side by side under it — and the
+  // documents tile is hidden there, because the "N documents waiting" banner a
+  // few rows down already says the same thing. From 640px it is two by two,
+  // and from 1100px one row of four. See dashboardDesktop.css.
   return (
-    <div className="stack enter" style={{ gap: 12 }}>
+    <div className={`sum-tiles enter${canViewMoney ? '' : ' sum-tiles-nomoney'}`}>
       {canViewMoney && (
         <Link
           to={`/trips/${tripId}/payments`}
-          className="card card-link"
+          className="card card-link sum-tile sum-tile-collected"
           style={{ display: 'block', color: 'inherit' }}
         >
           <div className="card-body">
@@ -69,7 +79,7 @@ export function SummaryTiles({
                 ›
               </span>
             </div>
-            <div className="row" style={{ gap: 12, alignItems: 'baseline', marginTop: 4 }}>
+            <div className="row" style={{ gap: 12, alignItems: 'baseline', marginTop: 4, flexWrap: 'wrap' }}>
               <strong style={{ fontSize: 'var(--fs-3xl)', lineHeight: '32px', letterSpacing: '-0.02em' }}>
                 {formatUsd(isOffline ? summary?.expectedUsd : summary?.collectedUsd)}
               </strong>
@@ -82,51 +92,64 @@ export function SummaryTiles({
         </Link>
       )}
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: canViewMoney ? '1fr 1fr' : '1fr',
-          gap: 12,
-        }}
-      >
-        {canViewMoney && (
-          <div className="card">
-            <div className="card-body">
-              <span className="muted small">Fully paid</span>
-              <div style={{ marginTop: 4 }}>
-                <strong style={{ fontSize: 'var(--fs-lg)', lineHeight: '24px', fontWeight: 700, color: 'var(--text)' }}>
-                  {summary ? `${summary.fullyPaid}/${summary.priced}` : '—'}
-                </strong>
-              </div>
-              <span className="muted small">
-                {summary && summary.fullyPaid > 0
-                  ? `${formatUsd(summary.fullyPaidUsd)} settled`
-                  : 'Nobody yet'}
-              </span>
-              <Meter pct={paidPct} />
-            </div>
-          </div>
-        )}
-
-        <div className="card">
+      {canViewMoney && (
+        <div className="card sum-tile">
           <div className="card-body">
-            <span className="muted small">Travelers</span>
+            <span className="muted small">Fully paid</span>
             <div style={{ marginTop: 4 }}>
-              <strong style={{ fontSize: 'var(--fs-lg)', lineHeight: '24px', fontWeight: 700, color: 'var(--text)' }}>
-                {counts.capacity ? `${counts.going}/${counts.capacity}` : counts.going}
+              <strong className="sum-fig">
+                {summary ? `${summary.fullyPaid}/${summary.priced}` : '—'}
               </strong>
             </div>
             <span className="muted small">
-              {counts.onboarding > 0
-                ? `+${counts.onboarding} still joining`
-                : counts.capacity
-                  ? 'Seats taken'
-                  : plural(counts.going, 'traveler')}
+              {summary && summary.fullyPaid > 0
+                ? `${formatUsd(summary.fullyPaidUsd)} settled`
+                : 'Nobody yet'}
             </span>
-            {counts.capacity ? <Meter pct={seatPct} /> : null}
+            <Meter pct={paidPct} />
           </div>
         </div>
+      )}
+
+      <div className="card sum-tile">
+        <div className="card-body">
+          <span className="muted small">Travelers</span>
+          <div style={{ marginTop: 4 }}>
+            <strong className="sum-fig">
+              {counts.capacity ? `${counts.going}/${counts.capacity}` : counts.going}
+            </strong>
+          </div>
+          <span className="muted small">
+            {counts.onboarding > 0
+              ? `+${counts.onboarding} still joining`
+              : counts.capacity
+                ? 'Seats taken'
+                : plural(counts.going, 'traveler')}
+          </span>
+          {counts.capacity ? <Meter pct={seatPct} /> : null}
+        </div>
       </div>
+
+      <Link
+        to={`/trips/${tripId}/review`}
+        className="card card-link sum-tile sum-tile-docs"
+        style={{ color: 'inherit' }}
+      >
+        <div className="card-body">
+          <div className="row-between">
+            <span className="muted small">Documents to review</span>
+            <span className="muted" aria-hidden>
+              ›
+            </span>
+          </div>
+          <div style={{ marginTop: 4 }}>
+            <strong className="sum-fig">{toReview ?? '—'}</strong>
+          </div>
+          <span className="small sum-tile-cta">
+            {toReview === undefined ? ' ' : toReview > 0 ? 'Review now' : 'Nothing waiting'}
+          </span>
+        </div>
+      </Link>
     </div>
   );
 }

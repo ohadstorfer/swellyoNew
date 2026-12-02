@@ -2,13 +2,20 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { Logo } from './Logo';
+import { Sidebar } from './Sidebar';
 
-/** Page frame: brand on the left, who you are on the right. */
+/**
+ * Page frame. Desktop (≥900px): the sidebar on the left, content using the
+ * full width. Phone: the top bar, content in one column — the CSS decides
+ * which of the two navigations shows, so both are always rendered.
+ */
 export function Shell({ children }: { children: ReactNode }) {
   const { user, isOperator, signOut } = useAuth();
 
   return (
-    <>
+    <div className="app">
+      {user && <Sidebar />}
+      <div className="app-main">
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/trips" className="brand" aria-label="Swellyo Operator — your trips">
@@ -39,7 +46,8 @@ export function Shell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="wrap">{children}</main>
-    </>
+      </div>
+    </div>
   );
 }
 

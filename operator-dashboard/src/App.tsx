@@ -8,6 +8,7 @@ import { TripsPage } from './routes/TripsPage';
 import { TripScreen } from './routes/TripScreen';
 import { RequirementPage } from './routes/RequirementPage';
 import { WaitingPage } from './routes/WaitingPage';
+import { ReviewPage } from './routes/ReviewPage';
 import { TravelerPage } from './routes/TravelerPage';
 import { MoneyPage } from './routes/MoneyPage';
 import { PaymentsPage } from './routes/PaymentsPage';
@@ -99,6 +100,7 @@ export function App() {
             and answers in words. */}
         <Route path="/trips/:tripId/crew" element={<CrewPage />} />
         <Route path="/trips/:tripId/waiting" element={<WaitingPage />} />
+        <Route path="/trips/:tripId/review" element={<ReviewPage />} />
         <Route path="/trips/:tripId/d/:requirementId" element={<RequirementPage />} />
         <Route path="/trips/:tripId/t/:userId" element={<TravelerPage />} />
         <Route path="*" element={<Navigate to="/trips" replace />} />

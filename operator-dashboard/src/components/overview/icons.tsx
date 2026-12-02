@@ -37,7 +37,8 @@ export type TripIconName =
   | 'compass'
   | 'leaf'
   | 'sparkles'
-  | 'check';
+  | 'check'
+  | 'close';
 
 const ICONS: Record<TripIconName, { viewBox: string; d: string }> = {
   // ── Ported from the app's tripIcons.tsx ──
@@ -102,6 +103,7 @@ const ICONS: Record<TripIconName, { viewBox: string; d: string }> = {
     d: 'M10 4l1.5 4.5L16 10l-4.5 1.5L10 16l-1.5-4.5L4 10l4.5-1.5L10 4ZM18 15l.75 2.25L21 18l-2.25.75L18 21l-.75-2.25L15 18l2.25-.75L18 15Z',
   },
   check: { viewBox: '0 0 24 24', d: 'M5 12.5l4.5 4.5L19 7.5' },
+  close: { viewBox: '0 0 24 24', d: 'M6 6l12 12M18 6L6 18' },
 };
 
 export function TripIcon({

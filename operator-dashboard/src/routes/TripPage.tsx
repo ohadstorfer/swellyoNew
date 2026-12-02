@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
-import { fetchMembers, fetchTrip, type OperatorTrip } from '../services/trips';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { fetchMembers, fetchTrip, type OperatorTrip, type TripMember } from '../services/trips';
 import { useTripReview } from '../services/useTripReview';
 import { fetchCounts, fetchMedicalFlags } from '../services/counts';
 import { fetchProfiles, type SurferProfile } from '../services/travelers';
@@ -36,6 +36,7 @@ import { GearCard } from '../components/GearCard';
 import { MyPaperworkCard } from '../components/MyPaperworkCard';
 import { TripActionsMenu } from '../components/TripActionsMenu';
 import { AdminsCard } from '../components/TripAdmins';
+import '../styles/dashboardDesktop.css';
 
 /**
  * The Dashboard tab of the trip screen. `tabs` is the Overview/Dashboard bar
@@ -180,6 +181,52 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
           t => t.items.find(i => i.requirementId === requirementId)?.state === 'approved',
         ).length;
 
+  // Documents waiting for a decision, per requirement — the table's "To
+  // review" column. Same source and same rule (`state === 'submitted'`) as the
+  // per-traveler `toReview` in services/review, so the columns add up to the
+  // banner's total.
+  const toReviewByRequirement = new Map<string, number>();
+  for (const t of review.data?.travelers ?? []) {
+    for (const i of t.items) {
+      if (i.state === 'submitted') {
+        toReviewByRequirement.set(i.requirementId, (toReviewByRequirement.get(i.requirementId) ?? 0) + 1);
+      }
+    }
+  }
+
+  // The desktop table's rows: the uploads, then waiver and personal info as
+  // rows of their own (on a phone they are the short line under the list).
+  // Waiver and personal info count AGREED, exactly like that line does.
+  const docRows: DocRow[] = [
+    ...uploads.map(r => {
+      const c = countBy.get(r.id);
+      return {
+        id: r.id,
+        label: kindLabel(r.kind, r.title),
+        due: r.dueDate ? `Due ${formatDate(r.dueDate)}` : 'Needed to join',
+        done: c?.received ?? 0,
+        doneWord: 'in',
+        approved: c?.approved ?? 0,
+        expected: c?.expected ?? memberCount,
+        toReview: toReviewByRequirement.get(r.id) ?? 0,
+        late: lateByRequirement.get(r.id) ?? 0,
+      };
+    }),
+    ...[waiver, medical]
+      .filter((r): r is NonNullable<typeof r> => !!r)
+      .map(r => ({
+        id: r.id,
+        label: r.kind === 'waiver' ? 'Waiver' : 'Personal info',
+        due: r.dueDate ? `Due ${formatDate(r.dueDate)}` : 'Needed to join',
+        done: agreedCount(r.id),
+        doneWord: r.kind === 'waiver' ? 'signed' : 'done',
+        approved: null,
+        expected: memberCount,
+        toReview: toReviewByRequirement.get(r.id) ?? 0,
+        late: lateByRequirement.get(r.id) ?? 0,
+      })),
+  ];
+
   return (
     <>
       <PageHead
@@ -211,7 +258,7 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
       />
       {tabs}
 
-      <div className="stack">
+      <div className="dash">
         {/* ── Trip summary ──────────────────────────────────────────────── */}
         {/* Product Specs, Frame 39433. The three figures the page exists for,
             so they lead — above the banners, which are exceptions, not state. */}
@@ -222,15 +269,28 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
           maxParticipants={trip.data.maxParticipants}
           isOffline={isOffline}
           canViewMoney={access.can('payments.view_status')}
+          toReview={review.data?.totalToReview}
         />
 
+        {/* ── Work and context ─────────────────────────────────────────────── */}
+        {/* From 1100px: the work on the left (people waiting, documents,
+            travelers), the context on the right (money, updates, crew, terms,
+            export, and cancelling — still last). Below that the two columns
+            dissolve (`display: contents`) and every card falls back into ONE
+            column in the order it has always had, by `o` — so a phone or a
+            narrow window reads this page exactly as before. The `o` numbers
+            ARE that order; keep them in sequence when adding a card. */}
+        <div className="split dash-split">
+          <div className="dash-col">
+        <Slot o={2}>
         {/* ── Wants to come ─────────────────────────────────────────────── */}
         {/* Above everything else that is work: an unanswered request is
             somebody waiting on a human, and it is the only thing on this page
             with a person on the other end of it right now. Silent when the
             list is empty. */}
         <JoinRequestsCard tripId={tripId} />
-
+        </Slot>
+        <Slot o={3}>
         {/* ── Paid, then stopped ────────────────────────────────────────── */}
         {/* Above the document queue on purpose. An unreviewed passport is work
             the operator knows about; a traveler who paid a week ago and is not
@@ -258,7 +318,8 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
             </div>
           );
         })()}
-
+        </Slot>
+        <Slot o={4}>
         {/* ── Needs review ──────────────────────────────────────────────── */}
         {/* Straight to everything that needs a decision — not to the first
             requirement that happens to contain some of it. A banner counting
@@ -276,16 +337,12 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
             <span>Nothing waiting for review</span>
           </div>
         )}
-
+        </Slot>
+        <Slot o={5}>
         {/* ── Travelers can't pay yet ───────────────────────────────────── */}
         <PaymentsNotLiveBanner trip={trip.data} />
-
-        {/* ── Money ─────────────────────────────────────────────────────── */}
-        {/* A Manager sees who has paid (payments.view_status); moving an amount
-            is money.manage, which is the operator alone. A tier without even the
-            read gets no card, rather than a card of dashes. */}
-        {access.can('payments.view_status') && <MoneyCard tripId={tripId} />}
-
+        </Slot>
+        <Slot o={7}>
         {/* ── Documents ─────────────────────────────────────────────────── */}
         <div className="card enter">
           <div className="card-head">
@@ -300,6 +357,7 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
               </button>
             )}
           </div>
+          {(review.isPending || review.isError || editingReqs) && (
           <div className="card-body">
             {review.isPending && <span className="muted small">Loading…</span>}
             {review.isError && <ErrorBox what="The documents" error={review.error} onRetry={() => void review.refetch()} />}
@@ -321,11 +379,19 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
                 }}
               />
             )}
+          </div>
+          )}
 
+          {/* Two renders of the same list, one per screen. The phone keeps the
+              compact rows it always had; from 640px it is a table, where the
+              to-review and late counts get columns of their own instead of
+              being read out of one sentence. CSS picks; neither is a copy of
+              the other's logic — both read `docRows`/`countBy` from here. */}
+          {!editingReqs && review.data && (
+          <div className="card-body dd-narrow">
             {!editingReqs && review.data && uploads.length === 0 && custom.length === 0 && (
               <p className="muted small">No document requirements on this trip.</p>
             )}
-
             {!editingReqs && uploads.map(r => {
               const c = countBy.get(r.id);
               return (
@@ -362,7 +428,6 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
                 </Link>
               );
             })}
-
             {/* Waiver and medical are not uploads, so they get a short line
                 rather than a row of their own. They still OPEN, though — the
                 page behind them lists who has done it and who has not, which is
@@ -384,8 +449,21 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
               </p>
             )}
           </div>
+          )}
+          {!editingReqs && review.data && (
+            <div className="dd-wide">
+              {docRows.length > 0 ? (
+                <DocumentsTable tripId={tripId} rows={docRows} />
+              ) : custom.length === 0 ? (
+                <div className="card-body">
+                  <p className="muted small">No document requirements on this trip.</p>
+                </div>
+              ) : null}
+            </div>
+          )}
         </div>
-
+        </Slot>
+        <Slot o={8}>
         {/* ── Other requirements ────────────────────────────────────────── */}
         {custom.length > 0 && (
           <div className="card enter">
@@ -423,7 +501,80 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
             </div>
           </div>
         )}
+        </Slot>
+        <Slot o={13}>
+        {/* ── Travelers ─────────────────────────────────────────────────── */}
+        <TravelersCard
+          tripId={tripId}
+          userIds={userIds}
+          review={review.data}
+          reviewPending={review.isPending}
+          profiles={profiles.data}
+          members={members.data}
+        />
+        </Slot>
+        <Slot o={14}>
+        {/* ── No longer on the trip ─────────────────────────────────────── */}
+        {/* Directly under the travelers, because it answers the question the
+            roster raises: "wasn't there someone else?" Manager and up, the
+            same tier that can open a traveler page at all. */}
+        {access.can('travelers.view_profiles') && <DepartedCard tripId={tripId} />}
+        </Slot>
+          </div>
 
+          <aside className="dash-col" aria-label="Trip context">
+        <Slot o={6}>
+        {/* ── Money ─────────────────────────────────────────────────────── */}
+        {/* A Manager sees who has paid (payments.view_status); moving an amount
+            is money.manage, which is the operator alone. A tier without even the
+            read gets no card, rather than a card of dashes. */}
+        {access.can('payments.view_status') && <MoneyCard tripId={tripId} />}
+        </Slot>
+        <Slot o={18}>
+        {/* ── Updates ───────────────────────────────────────────────────── */}
+        {/* Read for anyone on the trip, post behind `updates.send`. Below the
+            roster because it is the thing you do AFTER looking at who is
+            coming. See decision D5 — this is also the desktop's answer to
+            "chat", for now. */}
+        <AdminUpdatesCard tripId={tripId} canPost={access.can('updates.send')} />
+        </Slot>
+        <Slot o={11}>
+        {/* ── Crew ──────────────────────────────────────────────────────── */}
+        {/* Operator only. `staff.manage` is held by the operator of record and
+            by no assignable tier, so this is "am I the operator" asked the way
+            everything else on this site asks it. A Manager reviewing documents
+            never sees the link. */}
+        {access.can('staff.manage') && <CrewCard tripId={tripId} />}
+        </Slot>
+        <Slot o={12}>
+        {/* ── Admins ────────────────────────────────────────────────────── */}
+        {/* Co-hosts (participants.role = 'host'). Silent until there is one
+            besides the operator. */}
+        <AdminsCard tripId={tripId} ownerId={trip.data.hostId} />
+        </Slot>
+        <Slot o={17}>
+        {/* ── Your details ──────────────────────────────────────────────── */}
+        {/* Product Specs §"Manage self". On the TRIP page rather than the crew
+            page: /crew needs `staff.manage`, which is exactly who this is not
+            for. Renders nothing for anyone without a crew row of their own —
+            a traveler, or an operator on a trip published before
+            `ensureOperatorOnCrew` ran. */}
+        <MyCrewCard tripId={tripId} />
+        </Slot>
+        <Slot o={16}>
+        {/* ── Your paperwork ────────────────────────────────────────────── */}
+        {/* Whoever signs in here is running the trip AND on it. Silent for
+            anyone with no crew row, which is most people. */}
+        <MyPaperworkCard tripId={tripId} />
+        </Slot>
+        <Slot o={15}>
+        {/* ── Gear ──────────────────────────────────────────────────────── */}
+        {/* Read for anyone on the trip, edited on `trip.edit` — the same
+            capability `group_trip_gear_items` checks, so the controls and the
+            database can never disagree. */}
+        <GearCard tripId={tripId} canEdit={access.can('trip.edit')} />
+        </Slot>
+        <Slot o={9}>
         {/* ── Medical flags ─────────────────────────────────────────────── */}
         {canViewMedical && (
         <div className="card enter">
@@ -452,7 +603,8 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
           </div>
         </div>
         )}
-
+        </Slot>
+        <Slot o={10}>
         {/* ── Surf stats ────────────────────────────────────────────────── */}
         <div className="card enter">
           <div className="card-head">
@@ -463,60 +615,8 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
             {profiles.data && <SurfStats profiles={[...profiles.data.values()]} />}
           </div>
         </div>
-
-        {/* ── Crew ──────────────────────────────────────────────────────── */}
-        {/* Operator only. `staff.manage` is held by the operator of record and
-            by no assignable tier, so this is "am I the operator" asked the way
-            everything else on this site asks it. A Manager reviewing documents
-            never sees the link. */}
-        {access.can('staff.manage') && <CrewCard tripId={tripId} />}
-
-        {/* ── Admins ────────────────────────────────────────────────────── */}
-        {/* Co-hosts (participants.role = 'host'). Silent until there is one
-            besides the operator. */}
-        <AdminsCard tripId={tripId} ownerId={trip.data.hostId} />
-
-        {/* ── Travelers ─────────────────────────────────────────────────── */}
-        <TravelersCard
-          tripId={tripId}
-          userIds={userIds}
-          review={review.data}
-          reviewPending={review.isPending}
-          profiles={profiles.data}
-        />
-
-        {/* ── No longer on the trip ─────────────────────────────────────── */}
-        {/* Directly under the travelers, because it answers the question the
-            roster raises: "wasn't there someone else?" Manager and up, the
-            same tier that can open a traveler page at all. */}
-        {access.can('travelers.view_profiles') && <DepartedCard tripId={tripId} />}
-
-        {/* ── Gear ──────────────────────────────────────────────────────── */}
-        {/* Read for anyone on the trip, edited on `trip.edit` — the same
-            capability `group_trip_gear_items` checks, so the controls and the
-            database can never disagree. */}
-        <GearCard tripId={tripId} canEdit={access.can('trip.edit')} />
-
-        {/* ── Your paperwork ────────────────────────────────────────────── */}
-        {/* Whoever signs in here is running the trip AND on it. Silent for
-            anyone with no crew row, which is most people. */}
-        <MyPaperworkCard tripId={tripId} />
-
-        {/* ── Your details ──────────────────────────────────────────────── */}
-        {/* Product Specs §"Manage self". On the TRIP page rather than the crew
-            page: /crew needs `staff.manage`, which is exactly who this is not
-            for. Renders nothing for anyone without a crew row of their own —
-            a traveler, or an operator on a trip published before
-            `ensureOperatorOnCrew` ran. */}
-        <MyCrewCard tripId={tripId} />
-
-        {/* ── Updates ───────────────────────────────────────────────────── */}
-        {/* Read for anyone on the trip, post behind `updates.send`. Below the
-            roster because it is the thing you do AFTER looking at who is
-            coming. See decision D5 — this is also the desktop's answer to
-            "chat", for now. */}
-        <AdminUpdatesCard tripId={tripId} canPost={access.can('updates.send')} />
-
+        </Slot>
+        <Slot o={19}>
         {/* ── Cancellation policy ───────────────────────────────────────── */}
         {/* Shown to everyone who can open the trip: an operator answering "what
             happens if I pull out" needs to read the frozen terms, not just edit
@@ -527,7 +627,8 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
           canEdit={!!user && trip.data.hostId === user.id}
           travelersJoined={userIds.length}
         />
-
+        </Slot>
+        <Slot o={20}>
         {/* ── Export ────────────────────────────────────────────────────── */}
         {access.can('data.export') && (
           <ExportAllDocs
@@ -536,7 +637,8 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
             profiles={profiles.data}
           />
         )}
-
+        </Slot>
+        <Slot o={21}>
         {/* ── Calling it off ────────────────────────────────────────────── */}
         {/* Last on the page, and the only thing on this site that cannot be
             undone. `trip.cancel` is the operator of record's alone — the same
@@ -558,6 +660,9 @@ export function TripPage({ tabs }: { tabs?: ReactNode } = {}) {
             </div>
           </div>
         )}
+        </Slot>
+          </aside>
+        </div>
       </div>
 
       {cancelling && (
@@ -734,17 +839,24 @@ function TravelersCard({
   review,
   reviewPending,
   profiles,
+  members,
 }: {
   tripId: string;
   userIds: string[];
   review: TripReview | undefined;
   reviewPending: boolean;
   profiles: Map<string, SurferProfile> | undefined;
+  /** For the desktop table's status column — the member query the page
+   *  already ran. 'onboarding' is approved but not yet holding a seat. */
+  members: TripMember[] | undefined;
 }) {
   // React Query serves this from the cache the Money card already filled.
   const { money, isOffline, hasMoney } = useTripMoney(tripId);
+  const navigate = useNavigate();
 
   const nameOf = (userId: string) => profiles?.get(userId)?.name ?? 'Traveler';
+  const statusOf = new Map((members ?? []).map(m => [m.userId, m.status]));
+  const joining = (members ?? []).filter(m => m.status === 'onboarding').length;
 
   // Alphabetical. This is the card you open to find one named person, not to
   // see who joined first. Names arrive with the profile query, so the order
@@ -755,7 +867,11 @@ function TravelersCard({
     <div className="card enter">
       <div className="card-head">
         <h2>Travelers</h2>
-        <span className="muted small">{userIds.length}</span>
+        <span className="muted small">
+          {userIds.length}
+          {/* Desktop only: the table has room to say who is still joining. */}
+          {joining > 0 && <span className="dd-wide-inline"> · {joining} still joining</span>}
+        </span>
       </div>
 
       {rows.length === 0 ? (
@@ -763,46 +879,232 @@ function TravelersCard({
           <p className="muted small">Nobody has joined this trip yet.</p>
         </div>
       ) : (
-        rows.map(userId => {
-          const profile = profiles?.get(userId);
-          const docs = review?.travelers.find(t => t.userId === userId) ?? null;
-          const paid = money?.travelers.find(t => t.userId === userId) ?? null;
-          const late = countLateItems(docs?.items ?? []);
+        <>
+          <div className="dd-narrow">
+            {rows.map(userId => {
+              const profile = profiles?.get(userId);
+              const docs = review?.travelers.find(t => t.userId === userId) ?? null;
+              const paid = money?.travelers.find(t => t.userId === userId) ?? null;
+              const late = countLateItems(docs?.items ?? []);
 
-          const detail =
-            [
-              docs ? `${docs.done}/${docs.total} approved` : reviewPending ? 'Loading…' : null,
-              hasMoney && paid ? moneyLine(paid, isOffline) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ') || 'No details yet';
+              const detail =
+                [
+                  docs ? `${docs.done}/${docs.total} approved` : reviewPending ? 'Loading…' : null,
+                  hasMoney && paid ? moneyLine(paid, isOffline) : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'No details yet';
 
-          return (
-            <Link key={userId} to={`/trips/${tripId}/t/${userId}`} className="row-link">
-              <span className="row" style={{ gap: 12, minWidth: 0 }}>
-                <Avatar url={profile?.photoUrl ?? null} name={nameOf(userId)} />
-                <span style={{ minWidth: 0 }}>
-                  <span style={{ display: 'block' }}>{nameOf(userId)}</span>
-                  <span className="muted small" style={{ display: 'block', marginTop: 2 }}>
-                    {detail}
+              return (
+                <Link key={userId} to={`/trips/${tripId}/t/${userId}`} className="row-link">
+                  <span className="row" style={{ gap: 12, minWidth: 0 }}>
+                    <Avatar url={profile?.photoUrl ?? null} name={nameOf(userId)} />
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{ display: 'block' }}>{nameOf(userId)}</span>
+                      <span className="muted small" style={{ display: 'block', marginTop: 2 }}>
+                        {detail}
+                      </span>
+                    </span>
                   </span>
-                </span>
-              </span>
-              <span className="row" style={{ gap: 12 }}>
-                {/* Late first: chasing somebody takes days, saying yes to a
-                    file takes five seconds. */}
-                {late > 0 && <span className="tag tag-danger">{late} late</span>}
-                {docs && docs.toReview > 0 && (
-                  <span className="tag tag-wait">{docs.toReview} waiting</span>
-                )}
-                <span className="muted" aria-hidden>
-                  ›
-                </span>
-              </span>
-            </Link>
-          );
-        })
+                  <span className="row" style={{ gap: 12 }}>
+                    {/* Late first: chasing somebody takes days, saying yes to a
+                        file takes five seconds. */}
+                    {late > 0 && <span className="tag tag-danger">{late} late</span>}
+                    {docs && docs.toReview > 0 && (
+                      <span className="tag tag-wait">{docs.toReview} waiting</span>
+                    )}
+                    <span className="muted" aria-hidden>
+                      ›
+                    </span>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* The same people as a table, from 640px. Same rows, same order,
+              same numbers — only the columns are new. The name is the link and
+              the tab stop; the row is the click target (see `tr.tr-open`). */}
+          <div className="dd-wide tscroll">
+            <table className="dash-table">
+              <thead>
+                <tr>
+                  <th>Traveler</th>
+                  <th>Status</th>
+                  {hasMoney && <th>Paid</th>}
+                  <th>Documents</th>
+                  <th>To review</th>
+                  <th>Late</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(userId => {
+                  const profile = profiles?.get(userId);
+                  const docs = review?.travelers.find(t => t.userId === userId) ?? null;
+                  const paid = money?.travelers.find(t => t.userId === userId) ?? null;
+                  const late = countLateItems(docs?.items ?? []);
+                  const to = `/trips/${tripId}/t/${userId}`;
+                  return (
+                    <tr key={userId} className="tr-open" onClick={() => navigate(to)}>
+                      <td>
+                        <Link
+                          to={to}
+                          className="row"
+                          style={{ gap: 10, color: 'inherit', minWidth: 0 }}
+                          onClick={e => e.stopPropagation()}
+                        >
+                          <Avatar url={profile?.photoUrl ?? null} name={nameOf(userId)} size={30} />
+                          <span className="dash-ellipsis">{nameOf(userId)}</span>
+                        </Link>
+                      </td>
+                      <td>
+                        {statusOf.get(userId) === 'onboarding' ? (
+                          <span className="tag tag-warn">Still joining</span>
+                        ) : (
+                          <span className="tag tag-ok">Going</span>
+                        )}
+                      </td>
+                      {hasMoney && (
+                        <td className="dash-nowrap">
+                          {paid ? moneyLine(paid, isOffline) : <span className="muted">—</span>}
+                        </td>
+                      )}
+                      <td className="dash-nowrap">
+                        {docs ? (
+                          `${docs.done}/${docs.total} approved`
+                        ) : (
+                          <span className="muted">{reviewPending ? 'Loading…' : '—'}</span>
+                        )}
+                      </td>
+                      <td>
+                        {docs && docs.toReview > 0 ? (
+                          <span className="tag tag-wait">{docs.toReview}</span>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                      <td>
+                        {late > 0 ? (
+                          <span className="tag tag-danger">{late}</span>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
+    </div>
+  );
+}
+
+type DocRow = {
+  id: string;
+  label: string;
+  due: string;
+  /** Received for an upload; agreed for the waiver and personal info. */
+  done: number;
+  doneWord: string;
+  /** Null for waiver and personal info, which have no separate approval. */
+  approved: number | null;
+  expected: number;
+  toReview: number;
+  late: number;
+};
+
+/**
+ * The documents as a table, from 640px. Every row opens the same page the
+ * phone's row opens. Progress is received (or signed) out of expected — the
+ * same pair `CountPair` prints — and approved gets its own column.
+ *
+ * The bar is never animated, for the reason `Meter` in SummaryTiles gives: it
+ * is a readout, and a bar that grows on every refetch reads as activity.
+ */
+function DocumentsTable({ tripId, rows }: { tripId: string; rows: DocRow[] }) {
+  const navigate = useNavigate();
+  return (
+    <div className="tscroll">
+      <table className="dash-table">
+        <thead>
+          <tr>
+            <th>Requirement</th>
+            <th>Progress</th>
+            <th>Approved</th>
+            <th>To review</th>
+            <th>Late</th>
+            <th>Due</th>
+            <th>
+              <span className="dash-sr">Open</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(r => {
+            const to = `/trips/${tripId}/d/${r.id}`;
+            const pct = r.expected > 0 ? Math.min(1, r.done / r.expected) : 0;
+            return (
+              <tr key={r.id} className="tr-open" onClick={() => navigate(to)}>
+                <td style={{ fontWeight: 600 }}>{r.label}</td>
+                <td className="dash-progress-cell">
+                  <div className="dash-progress">
+                    <div className="dash-bar" aria-hidden>
+                      <div style={{ width: `${Math.round(pct * 100)}%` }} />
+                    </div>
+                    <span className="muted small dash-nowrap">
+                      {r.done}/{r.expected} {r.doneWord}
+                    </span>
+                  </div>
+                </td>
+                <td className="dash-nowrap">
+                  {r.approved === null ? (
+                    <span className="muted">—</span>
+                  ) : (
+                    `${r.approved}/${r.expected}`
+                  )}
+                </td>
+                <td>
+                  {r.toReview > 0 ? (
+                    <span className="tag tag-wait">{r.toReview}</span>
+                  ) : (
+                    <span className="muted">—</span>
+                  )}
+                </td>
+                <td>
+                  {r.late > 0 ? (
+                    <span className="tag tag-danger">{r.late}</span>
+                  ) : (
+                    <span className="muted">—</span>
+                  )}
+                </td>
+                <td className="muted small dash-nowrap">{r.due}</td>
+                <td style={{ textAlign: 'right' }}>
+                  <Link to={to} className="small" onClick={e => e.stopPropagation()}>
+                    Open
+                  </Link>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * One card's place on the dashboard. `o` is its position in the single
+ * column a narrow screen shows; from 1100px the DOM order inside each column
+ * wins instead. Empty slots (a card that rendered nothing) are hidden, so they
+ * cost no gap.
+ */
+function Slot({ o, children }: { o: number; children: ReactNode }) {
+  return (
+    <div className="dash-slot" style={{ '--o': o } as CSSProperties}>
+      {children}
     </div>
   );
 }

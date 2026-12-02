@@ -1,0 +1,227 @@
+/*
+ * Edit trip — desktop layout (≥1100px): section index | cards | live preview.
+ *
+ * Under 1100px the index and the preview are hidden and the page is the one
+ * column it always was; under 640px nothing here applies except the pair
+ * reset, which renders exactly as before. Prefix `et-`, tokens only.
+ */
+
+/* ── Pairs: two short rows side by side on desktop ────────────────────── */
+.et-pair {
+  display: contents;
+}
+/* `display: contents` keeps the DOM, so the second row of a pair is a
+ * :last-child even mid-card. Put its divider back; only the very last row of
+ * the card goes without one, as before. */
+.et-pair > .row-link {
+  border-bottom: 1px solid var(--line);
+}
+.card > .et-pair:last-child > .row-link:last-child {
+  border-bottom: none;
+}
+
+.et-index,
+.et-preview {
+  display: none;
+}
+
+.et-anchor,
+.et-main > section {
+  scroll-margin-top: 24px;
+}
+
+@media (min-width: 1100px) {
+  .et-layout {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr) minmax(300px, 340px);
+    gap: var(--s-4);
+    align-items: start;
+  }
+  .et-main {
+    min-width: 0;
+  }
+
+  /* Pairs */
+  .et-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    border-bottom: 1px solid var(--line);
+  }
+  .card > .et-pair:last-child {
+    border-bottom: none;
+  }
+  .et-pair > .row-link {
+    border-bottom: none;
+  }
+  .et-pair > .row-link:only-child {
+    grid-column: 1 / -1;
+  }
+  .et-pair > .row-link:first-child:not(:only-child) {
+    border-right: 1px solid var(--line);
+  }
+  /* Half a row is too narrow for label and value on one line: label on top,
+   * value under it, chevron on the right — the mockup's definition list. */
+  .et-pair > .et-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--s-12);
+    row-gap: 2px;
+    align-items: center;
+    text-align: left;
+  }
+  .et-pair > .et-row > .et-row-label {
+    grid-column: 1;
+    grid-row: 1;
+    font: 400 var(--fs-s) / 18px var(--font);
+    color: var(--muted);
+  }
+  .et-pair > .et-row > .et-row-value {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .et-pair > .et-row > .et-row-value[data-empty='true'] {
+    color: var(--faint);
+    font-weight: 400;
+  }
+  .et-pair > .et-row > .et-chev {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  /* ── Section index ──────────────────────────────────────────────────── */
+  .et-index {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    position: sticky;
+    top: 24px;
+  }
+  .et-index-link {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    padding: 8px 10px;
+    border-radius: 10px;
+    color: var(--text);
+    font: 400 var(--fs-md) / 20px var(--font);
+    transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
+  }
+  .et-index-link:hover {
+    text-decoration: none;
+    background: var(--panel);
+  }
+  .et-index-link[aria-current='location'] {
+    background: var(--surface);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+  }
+  .et-index-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .et-index-note {
+    margin-left: auto;
+    font: 400 var(--fs-s) / 18px var(--font);
+    color: var(--muted);
+  }
+
+  /* ── Live preview ───────────────────────────────────────────────────── */
+  .et-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: sticky;
+    top: 24px;
+  }
+  .et-preview-kicker {
+    font: 400 var(--fs-s) / 18px var(--font);
+    color: var(--muted);
+  }
+  .et-preview-cover {
+    height: 170px;
+    background: linear-gradient(160deg, var(--cyan-tint), var(--panel-2));
+  }
+  .et-preview-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .et-preview-body {
+    padding: 14px var(--s-3);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: center;
+  }
+  .et-preview-when {
+    font: 400 var(--fs-s) / 18px var(--font);
+    color: var(--muted);
+  }
+  .et-preview-title {
+    font: 700 17px / 24px var(--font-heading);
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .et-preview-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin: var(--s-2) 0 0;
+    text-align: left;
+  }
+  .et-preview-facts > div {
+    background: var(--bg);
+    border-radius: 10px;
+    padding: var(--s-2);
+    min-width: 0;
+  }
+  .et-preview-facts dt {
+    font: 400 var(--fs-s) / 18px var(--font);
+    color: var(--muted);
+  }
+  .et-preview-facts dd {
+    margin: 0;
+    font: 600 13px / 18px var(--font);
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .et-preview-desc {
+    margin: var(--s-2) 0 0;
+    text-align: left;
+    font: 400 13px / 19px var(--font);
+    color: var(--muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 5;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    white-space: pre-line;
+  }
+  .et-preview-foot {
+    border-top: 1px solid var(--line);
+    padding: var(--s-12) var(--s-3);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s-2);
+  }
+  .et-preview-price {
+    font: 700 var(--fs-lg) / 22px var(--font-heading);
+    color: var(--text);
+  }
+  .et-preview-price span {
+    font: 400 var(--fs-s) / 18px var(--font);
+    color: var(--muted);
+  }
+  .et-preview-link {
+    font: 600 13px / 18px var(--font);
+    white-space: nowrap;
+  }
+}

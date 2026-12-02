@@ -683,6 +683,12 @@
 .ov-stay-empty span {
   color: var(--ov-desc);
 }
+/* The pill and cert rows — stacked under the photo, beside it on desktop. */
+.ov-stay-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 .ov-stay-gallery {
   display: flex;
   flex-direction: column;
@@ -1166,6 +1172,400 @@
   padding-left: 38px;
 }
 
+/* ── Desktop: the page layout (≥1100px, layout="page") ─────────────────
+ * TripOverview adds .ov-wide only when both hold, so nothing below touches the
+ * phone or the create-trip preview. Type steps up one size for reading at arm's
+ * length; the app's mobile sizes stay everywhere else. */
+
+.ov-wide {
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Photo mosaic — cover 2fr, two stacked 1fr on the right. */
+.ov-mosaic {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  height: clamp(340px, 30vw, 440px);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.ov-mosaic-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ov-mosaic-1 .ov-mosaic-tile,
+.ov-mosaic-2 .ov-mosaic-tile,
+.ov-mosaic-3 .ov-mosaic-tile:first-child {
+  grid-row: 1 / span 2;
+}
+.ov-mosaic-empty {
+  display: grid;
+  place-items: center;
+  grid-template-columns: none;
+  background: var(--line);
+  color: #b0b0b0;
+}
+.ov-mosaic-tile {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: var(--line);
+  cursor: zoom-in;
+  overflow: hidden;
+}
+.ov-mosaic-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: filter var(--t-fast) ease;
+}
+.ov-mosaic-tile:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: -3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ov-mosaic-tile:hover img {
+    filter: brightness(0.92);
+  }
+}
+.ov-mosaic-all {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: 600 var(--fs-s) / 18px var(--font);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--t-press) var(--ease-out), background-color var(--t-fast) ease;
+}
+.ov-mosaic-all:active {
+  transform: scale(0.97);
+}
+.ov-mosaic-all:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ov-mosaic-all:hover {
+    background: var(--panel);
+  }
+}
+
+/* Reading column + sticky facts card. */
+.ov-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  gap: 40px;
+  align-items: start;
+}
+.ov-wide .ov-info-row {
+  margin: 0 0 8px;
+  gap: 12px;
+}
+.ov-wide .ov-info-card {
+  padding: 12px;
+}
+.ov-wide .ov-section-title {
+  font-size: var(--fs-xl);
+  line-height: 26px;
+}
+.ov-wide .ov-section-sub {
+  font-size: var(--fs-md);
+  line-height: 20px;
+}
+.ov-wide .ov-body-text,
+.ov-wide .ov-host-bio {
+  font-size: var(--fs-md);
+  line-height: 22px;
+  color: var(--text);
+  max-width: 68ch;
+}
+
+/* Itinerary: two columns of day cards; an opened day takes the full row. */
+.ov-wide .ov-itin {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.ov-wide .ov-day.is-open {
+  grid-column: 1 / -1;
+}
+.ov-wide .ov-day-photo {
+  height: 280px;
+}
+
+/* Crew: four across, wrapping, no sideways scroll. */
+.ov-wide .ov-crew {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  overflow: visible;
+  padding-bottom: 0;
+}
+
+/* Stay: photo | details. */
+.ov-wide .ov-stay-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+}
+.ov-wide .ov-stay-card > :first-child {
+  align-self: start;
+}
+.ov-wide .ov-stay-details {
+  padding: 6px 6px 6px 0;
+}
+
+/* Members wrap instead of scrolling. */
+.ov-wide .ov-members {
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 12px;
+}
+
+/* What's included: two columns, hairline above every row but the first two. */
+.ov-wide .ov-incl-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+}
+.ov-wide .ov-incl-row {
+  border-top: 1px solid var(--line);
+}
+.ov-wide .ov-incl-row:nth-child(-n + 2) {
+  border-top: 0;
+}
+
+/* The facts card — sticks while the reading column scrolls. */
+.ov-facts {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.ov-facts p {
+  margin: 0;
+}
+.ov-facts-price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.ov-facts-amount {
+  font-family: var(--font-heading);
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ov-facts-per,
+.ov-facts-sub {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.ov-facts-going {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: var(--fs-md);
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+.ov-facts-going .ov-facts-sub {
+  font-weight: 400;
+}
+.ov-facts-bar {
+  margin-top: 8px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.ov-facts-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--cyan);
+  transform-origin: left;
+}
+.ov-facts .ov-countdown {
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0;
+}
+.ov-facts-list {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 16px;
+  font-size: var(--fs-md);
+  line-height: 20px;
+}
+.ov-facts-row {
+  display: contents;
+}
+.ov-facts-row dt {
+  color: var(--muted);
+}
+.ov-facts-row dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text);
+}
+.ov-facts-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* Lightbox — a native <dialog>, full screen, photos fit inside. */
+.ov-lightbox {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--surface);
+  overflow: hidden;
+}
+.ov-lightbox::backdrop {
+  background: rgba(10, 10, 10, 0.92);
+  animation: ov-fade var(--t-panel) var(--ease-out);
+}
+.ov-lightbox-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: ov-lightbox-in 240ms var(--ease-out);
+}
+.ov-lightbox-row {
+  height: 100%;
+}
+.ov-lightbox-row:focus-visible {
+  outline: none;
+}
+.ov-lightbox-slide {
+  flex: 0 0 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 56px 88px;
+  box-sizing: border-box;
+  scroll-snap-align: start;
+}
+.ov-lightbox-slide img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: var(--r-sm);
+  display: block;
+}
+.ov-lightbox-count {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: var(--fs-md);
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.85);
+}
+.ov-lightbox-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--surface);
+  cursor: pointer;
+  transition: transform var(--t-press) var(--ease-out), background-color var(--t-fast) ease, opacity var(--t-fast) ease;
+}
+.ov-lightbox-btn:active {
+  transform: scale(0.94);
+}
+.ov-lightbox-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.ov-lightbox-btn:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ov-lightbox-btn:not(:disabled):hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+}
+.ov-lightbox-close {
+  top: 12px;
+  right: 16px;
+}
+.ov-lightbox-prev,
+.ov-lightbox-next {
+  top: 50%;
+  margin-top: -22px;
+}
+.ov-lightbox-prev {
+  left: 20px;
+}
+.ov-lightbox-prev svg {
+  transform: rotate(180deg);
+}
+.ov-lightbox-next {
+  right: 20px;
+}
+.ov-lightbox-prev:active,
+.ov-lightbox-next:active {
+  transform: scale(0.94);
+}
+@keyframes ov-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Modals stay centred: a slight scale-up from 0.97, never from 0. */
+@keyframes ov-lightbox-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
 /* ── Motion ──────────────────────────────────────────────────────────── */
 
 /* Content that unfolds on a click: a short fade with a 4px rise. Never from
@@ -1181,13 +1581,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ov-enter {
+  .ov-enter,
+  .ov-lightbox::backdrop,
+  .ov-lightbox-inner {
     animation: none;
   }
   .ov-day-chevron,
   .ov-hero-dot,
   .ov-crew-card,
-  .ov-stay-pill-link {
+  .ov-stay-pill-link,
+  .ov-mosaic-all,
+  .ov-mosaic-tile img,
+  .ov-lightbox-btn {
     transition: none;
   }
 }
